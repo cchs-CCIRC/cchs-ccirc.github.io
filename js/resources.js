@@ -6,9 +6,8 @@ document.addEventListener("DOMContentLoaded",()=>{
 
   const search=document.querySelector("#resource-search");
   const category=document.querySelector("#resource-category");
-  const chips=[...document.querySelectorAll(".filter-chip")];
+  const topicBox=document.querySelector("#topic-filters");
   const empty=document.querySelector("#resource-empty");
-  const emptyCohort=document.querySelector("#resource-empty-cohort");
   const status=document.querySelector("#resource-search-status");
 
   const modal=document.querySelector("#preview-modal");
@@ -22,12 +21,17 @@ document.addEventListener("DOMContentLoaded",()=>{
     ? window.CCIRC_RESOURCE_SEARCH_INDEX
     : [];
 
-  let currentCohort="all";
+  let currentTopic="all";
   let timer=null;
   let lastFocused=null;
   let savedScrollY=0;
 
-  const labels={"1st":"第一屆","2nd":"第二屆","3rd":"第三屆"};
+  // Which cohort wrote each note (shown at the bottom-right of the card)
+  const COHORTS={"1st":"第一屆","2nd":"第二屆","3rd":"第三屆"};
+
+  // Unit topics, in the order they are shown (matches the "topic" field in resources-data.js)
+  const TOPICS=["入門與環境","基礎語法","進階技巧與遞迴","資料結構","演算法專題","APCS 與題解","其他語言"];
+  const topicRank=t=>{const i=TOPICS.indexOf(t);return i<0?TOPICS.length:i};
 
   const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({
     "&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"
@@ -176,16 +180,17 @@ document.addEventListener("DOMContentLoaded",()=>{
     const candidates=resources
       .map((resource,resourceIndex)=>({resource,resourceIndex,item:getSearchItem(resourceIndex)}))
       .filter(({resource})=>
-        (currentCohort==="all"||resource.cohort===currentCohort) &&
+        (currentTopic==="all"||resource.topic===currentTopic) &&
         (!category||category.value==="all"||resource.category===category.value)
       );
 
     const results=candidates
-      .map(entry=>({...entry,score:scoreItem(entry.item,rawQuery)}))
+      .map(entry=>({...entry,score:scoreItem(entry.item,rawQuery)+(q&&normalize(entry.resource.topic).includes(q)?120:0)}))
       .filter(entry=>!q||entry.score>0)
       .sort((a,b)=>{
         if(q && b.score!==a.score)return b.score-a.score;
-        return a.resourceIndex-b.resourceIndex;
+        // No search: group by unit topic, keep the original order inside each topic
+        return topicRank(a.resource.topic)-topicRank(b.resource.topic)||a.resourceIndex-b.resourceIndex;
       });
 
     grid.innerHTML=results.map(({resource,resourceIndex,item})=>{
@@ -198,23 +203,23 @@ document.addEventListener("DOMContentLoaded",()=>{
 
       return `<article class="card resource-card">
         <div class="tags">
-          <span class="tag">${labels[resource.cohort]||esc(resource.cohort)||"未分類"}</span>
+          <span class="tag">${esc(resource.topic||"未分類")}</span>
           <span class="tag">${esc(resource.category||"教材")}</span>
           ${searchBadge}
         </div>
         <h3>${esc(resource.title||"未命名筆記")}</h3>
         <p class="${snippet?'resource-snippet':''}">${description}</p>
-        <div class="actions">
-          <button class="small-btn primary preview-btn" type="button" data-index="${resourceIndex}">預覽筆記</button>
-          <a class="small-btn" href="${esc(resource.url)}" target="_blank" rel="noopener noreferrer">開啟 HackMD <i class="ext-icon" aria-hidden="true"></i></a>
+        <div class="card-foot">
+          <div class="actions">
+            <button class="small-btn primary preview-btn" type="button" data-index="${resourceIndex}">預覽筆記</button>
+            <a class="small-btn" href="${esc(resource.url)}" target="_blank" rel="noopener noreferrer">開啟 HackMD <i class="ext-icon" aria-hidden="true"></i></a>
+          </div>
+          ${COHORTS[resource.cohort]?`<span class="cohort-badge">${COHORTS[resource.cohort]}撰寫</span>`:""}
         </div>
       </article>`;
     }).join("");
 
-    const cohortIsEmptyByData=currentCohort!=="all"&&!resources.some(x=>x.cohort===currentCohort);
-
-    if(empty)empty.hidden=!(results.length===0&&!cohortIsEmptyByData);
-    if(emptyCohort)emptyCohort.hidden=!cohortIsEmptyByData;
+    if(empty)empty.hidden=results.length!==0;
 
     if(status){
       if(!q){
@@ -315,12 +320,24 @@ document.addEventListener("DOMContentLoaded",()=>{
   });
   syncClear();
 
-  chips.forEach(chip=>chip.addEventListener("click",()=>{
-    chips.forEach(c=>c.classList.remove("active"));
-    chip.classList.add("active");
-    currentCohort=chip.dataset.cohort||"all";
-    render();
-  }));
+  // Topic chips (generated from TOPICS so the list lives in one place)
+  if(topicBox){
+    const counts={};
+    resources.forEach(r=>{counts[r.topic]=(counts[r.topic]||0)+1});
+    const items=[["all","全部顯示",resources.length],...TOPICS.filter(t=>counts[t]).map(t=>[t,t,counts[t]])];
+    topicBox.innerHTML=items.map(([value,label,n],i)=>
+      `<button type="button" class="filter-chip${i===0?" active":""}" data-topic="${esc(value)}" aria-pressed="${i===0}">${esc(label)} <span class="chip-count">${n}</span></button>`
+    ).join("");
+    topicBox.addEventListener("click",e=>{
+      const chip=e.target.closest(".filter-chip");
+      if(!chip)return;
+      topicBox.querySelectorAll(".filter-chip").forEach(c=>{c.classList.remove("active");c.setAttribute("aria-pressed","false")});
+      chip.classList.add("active");
+      chip.setAttribute("aria-pressed","true");
+      currentTopic=chip.dataset.topic||"all";
+      render();
+    });
+  }
 
   close?.addEventListener("click",closePreview);
   modal?.addEventListener("click",e=>{

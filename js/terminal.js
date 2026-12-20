@@ -1,11 +1,15 @@
 document.addEventListener("DOMContentLoaded", () => {
   "use strict";
-  const terminalContainer = document.getElementById("terminalCode");
-  if (!terminalContainer) return;
+  const code = document.getElementById("terminalCode");
+  if (!code) return;
 
+  const body = document.getElementById("ideBody");
+  const gutter = document.getElementById("ideGutter");
+  const status = document.getElementById("ideLn");
+  const outLines = [...document.querySelectorAll("#ideOut .ol")];
   const reduce = window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
 
-  const codeTokens = [
+  const tokens = [
     { text: "// CCIRC ｜ 精誠中學資訊讀書會\n", class: "token-comment" },
     { text: "#include ", class: "token-keyword" },
     { text: "<bits/stdc++.h>\n", class: "token-header" },
@@ -22,46 +26,73 @@ document.addEventListener("DOMContentLoaded", () => {
     { text: "0;\n}" }
   ];
 
+  /* Line-number gutter: at least 10 rows, like an editor */
+  const totalLines = tokens.map(t => t.text).join("").split("\n").length;
+  const rows = Math.max(10, totalLines);
+  gutter.innerHTML = "";
+  for (let i = 1; i <= rows; i++) {
+    const d = document.createElement("div");
+    d.textContent = i;
+    gutter.appendChild(d);
+  }
+
+  function syncCursor() {
+    const lines = code.textContent.split("\n");
+    const ln = lines.length;
+    const col = lines[lines.length - 1].length + 1;
+    body.style.setProperty("--cur", ln);
+    [...gutter.children].forEach((d, i) => d.classList.toggle("on", i === ln - 1));
+    if (status) status.textContent = "Ln " + ln + ", Col " + col;
+  }
+
+  function showOutput(upTo) {
+    outLines.forEach(l => {
+      const step = Number(l.dataset.step);
+      l.classList.toggle("show", upTo === 0 ? step === 0 : (step >= 1 && step <= upTo));
+    });
+  }
+
   if (reduce) {
-    terminalContainer.textContent = codeTokens.map(t => t.text).join("");
+    code.textContent = tokens.map(t => t.text).join("");
+    syncCursor();
+    showOutput(5);
     return;
   }
 
-  let tokenIndex = 0;
-  let charIndex = 0;
-  let currentSpan = null;
+  let ti = 0, ci = 0, span = null;
+  const timers = [];
+  const later = (fn, ms) => { timers.push(setTimeout(fn, ms)); };
 
-  function typeCode() {
-    if (tokenIndex >= codeTokens.length) {
-      setTimeout(() => {
-        terminalContainer.innerHTML = "";
-        tokenIndex = 0;
-        charIndex = 0;
-        currentSpan = null;
-        typeCode();
-      }, 6000);
-      return;
-    }
-
-    const currentToken = codeTokens[tokenIndex];
-
-    if (charIndex === 0) {
-      currentSpan = document.createElement("span");
-      if (currentToken.class) currentSpan.className = currentToken.class;
-      terminalContainer.appendChild(currentSpan);
-    }
-
-    currentSpan.textContent += currentToken.text[charIndex];
-    charIndex++;
-
-    if (charIndex >= currentToken.text.length) {
-      tokenIndex++;
-      charIndex = 0;
-    }
-
-    const typingSpeed = Math.floor(Math.random() * 28) + 18;
-    setTimeout(typeCode, typingSpeed);
+  function reset() {
+    code.innerHTML = "";
+    ti = 0; ci = 0; span = null;
+    showOutput(0);
+    syncCursor();
+    type();
   }
 
-  typeCode();
+  function compile() {
+    /* once typing finishes, "compile" and run, step by step */
+    [1, 2, 3, 4, 5].forEach((step, i) => later(() => showOutput(step), 500 + i * 650));
+    later(reset, 500 + 5 * 650 + 5000);
+  }
+
+  function type() {
+    if (ti >= tokens.length) { compile(); return; }
+    const tk = tokens[ti];
+    if (ci === 0) {
+      span = document.createElement("span");
+      if (tk.class) span.className = tk.class;
+      code.appendChild(span);
+    }
+    span.textContent += tk.text[ci];
+    ci++;
+    if (ci >= tk.text.length) { ti++; ci = 0; }
+    syncCursor();
+    later(type, Math.floor(Math.random() * 28) + 18);
+  }
+
+  showOutput(0);
+  syncCursor();
+  type();
 });

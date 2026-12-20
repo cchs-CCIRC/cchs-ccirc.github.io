@@ -3,6 +3,15 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="color-scheme" content="light dark">
+<script>
+(function(){
+  var d=document.documentElement;
+  function set(t){if(t!=="dark"&&t!=="light")return;d.setAttribute("data-theme",t);d.style.colorScheme=t}
+  try{set(localStorage.getItem("ccirc-theme"))}catch(e){}
+  window.addEventListener("message",function(e){if(e.data&&e.data.ccircTheme)set(e.data.ccircTheme)});
+})();
+</script>
 <title>Cico is coding.</title>
 <style>
 :root{box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px);

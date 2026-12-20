@@ -6,7 +6,7 @@
 
 [![Website](https://img.shields.io/badge/Website-CCIRC-10B981?style=flat-square\&logo=google&logoColor=white)](https://cchs-ccirc.github.io/)
 [![GitHub](https://img.shields.io/badge/GitHub-CCIRC-181717?style=flat-square&logo=github&logoColor=white)](https://github.com/cchs-CCIRC)
-[![Instagram](https://img.shields.io/badge/Instagram-@cchs_ccirc2026-E4405F?style=flat-square\&logo=instagram&logoColor=white)](https://www.instagram.com/cchs_ccirc2026/)
+[![Instagram](https://img.shields.io/badge/Instagram-@cchs_ccirc-E4405F?style=flat-square\&logo=instagram&logoColor=white)](https://www.instagram.com/cchs_ccirc/)
 
 ---
 ## 📁 Project Structure
